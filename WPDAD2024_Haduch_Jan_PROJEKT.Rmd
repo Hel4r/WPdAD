@@ -1,0 +1,308 @@
+---
+title: "Projekt zaliczeniowy"
+subtitle: "Wybrane pakiety do analizy danych 2024"
+author: "Haduch Jan, 415858"
+date: "`r format(Sys.time(), '%d %B, %Y')`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# [Wybór i opis zbioru danych]{style="color: blue;"}
+
+Dostępnych jest 10 zbiorów danych. Do opracowania należy wybrać ten, którego numer jest równy **ostatniej cyfrze numeru indeksu**
+
+Zbiór danych zawiera następujące informacje o studentach:
+
+1.  Numer_indeksu: unikalny numer indeksu studenta (liczba sześciocyfrowa).
+
+2.  Płeć: Płeć studenta, tj. "Kobieta" lub "Mężczyzna".
+
+3.  Kierunek_studiów: kierunek, na którym studiuje student. Możliwe kierunki to: "Informatyka", "Ekonomia", "Psychologia", "Biologia".
+
+4.  Wiek: wiek studenta.
+
+5.  Czas_nauki: ilość godzin nauki tygodniowo.
+
+6.  Średnia_ocen: średnia ocen studenta.
+
+# [Przygotowanie danych]{style="color: red;"}
+
+## Zadania
+
+-   Załaduj dane (kod, bez kreatora) i przekształć zmienne jakościowe na typ `factor`.
+
+-   Wyświetl podsumowanie danych. Na podstawie tego określ, które zmienne są jakościowe, a które ilościowe.
+
+## Rozwiązania
+
+```{r}
+library(readxl)
+dane=read_excel('preferencje_studentow_z_srednia_ocen8.xlsx')
+dane$Numer_indeksu=as.factor(dane$Numer_indeksu)
+dane$Płeć=as.factor(dane$Płeć)
+dane$Kierunek_studiów=as.factor(dane$Kierunek_studiów)
+summary(dane)
+```
+
+Zmienne jakościowe: numer indeksu, płeć i kierunek studiów.
+
+Zmienne ilościowe: wiek, czas nauki, średnia ocen.
+
+# [Obsługa brakujących danych]{style="color: green;"}
+
+## Zadania
+
+Sprawdź, czy w zestawie danych występują wartości `NA`. Jeśli tak:
+
+-   Dla zmiennych jakościowych zastąp brakujące wartości najczęściej występującą kategorią.
+
+-   Dla zmiennych ilościowych zastąp brakujące wartości średnią. Pamiętaj, aby dla zmiennej "wiek" średnia była zaokrąglona do pełnych wartości.
+
+## Rozwiązania
+
+```{r}
+sum(is.na(dane))
+srednia_wiek=mean(dane$Wiek, na.rm=TRUE)
+srednia_czas=mean(dane$Czas_nauki, na.rm=TRUE)
+srednia_srednia=mean(dane$Średnia_ocen, na.rm=TRUE)
+dane$Wiek[is.na(dane$Wiek)]=round(srednia_wiek)
+dane$Czas_nauki[is.na(dane$Czas_nauki)]=srednia_czas
+dane$Średnia_ocen[is.na(dane$Średnia_ocen)]=srednia_srednia
+
+moda_plec=names(sort(table(dane$Płeć), decreasing = TRUE))[1]
+moda_numer=names(sort(table(dane$Numer_indeksu),decreasing=TRUE))[1]
+moda_kierunek=names(sort(table(dane$Kierunek_studiów),decreasing=TRUE))[1]
+dane$Płeć[is.na(dane$Płeć)]=moda_plec
+dane$Numer_indeksu[is.na(dane$Numer_indeksu)]=moda_numer
+dane$Kierunek_studiów[is.na(dane$Kierunek_studiów)]=moda_kierunek
+
+```
+
+# [Funkcja wyznaczająca kwotę stypendium]{style="color: blue;"}
+
+## Zadania
+
+Napisz funkcję, która na podstawie średniej określi, czy danej osobie należy się stypendium, a jeśli tak, to w jakiej wysokości.
+
+Progi otrzymania stypendium:
+
+-   jeżeli średnia ≥ 4.5, to stypendium wynosi 750 zł,
+
+-   jeżeli średnia ≥ 4.7, to stypendium wynosi 850 zł,
+
+-   jeżeli średnia ≥ 4.9, to stypendium wynosi 950 zł.
+
+Argumentem funkcji powinna być ramka danych.
+
+Funkcja powinna zwrócić listę (lista - jako obiekt w R) złożoną z 3 elementów:
+
+-   liczby przyznanych stypendiów,
+
+-   macierzy/ramki danych z numerami indeksów stypendystów wraz z wyliczonymi kwotami,
+
+-   miesięcznego kosztu stypendium (sumy wszystkich przyznanych stypendiów).
+
+## Rozwiązania
+
+```{r}
+
+head(dane)
+stypendia=function(dane){
+  stypendium=rep(0,length(dane$Numer_indeksu))
+  for(i in 1:length(dane$Numer_indeksu)){
+    if(dane$Średnia_ocen[i]>=4.9){
+      stypendium[i]=950
+    }else if(dane$Średnia_ocen[i]<4.9 & dane$Średnia_ocen[i]>=4.7){
+      stypendium[i]=850
+    }else if(dane$Średnia_ocen[i]<4.7 & dane$Średnia_ocen[i]>=4.5){
+      stypendium[i]=750
+    }
+    
+  }
+  liczba=sum(stypendium!=0)
+  macierz=cbind(dane[,1], stypendium)
+  macierz=macierz[macierz[,2]!=0,]
+  koszt=sum(stypendium)
+  return(c(liczba,macierz,koszt))
+}
+stypendia(dane)
+```
+
+# [Wykres słupkowy dla kierunku studiów i płci]{style="color: red;"}
+
+## Zadania
+
+-   Używając biblioteki ggplot, stwórz wykres słupkowy (pionowe słupki) porównujący kierunek studiów z płcią. Wykres powinien mieć odpowiednio podpisane osie, tytuł, legendę oraz zmienione kolory słupków i tła.
+
+-   Na podstawie otrzymanego wykresu, opisz, jakie wnioski można wyciągnąć na temat zależności między płcią a kierunkiem studiów w zbiorze danych.
+
+## Rozwiązania
+
+```{r}
+library(ggplot2)
+ggplot(dane, aes(x = Kierunek_studiów, fill = Płeć)) +
+  geom_bar(position = position_dodge()) + 
+  scale_fill_manual(values = c("lightgreen", "skyblue")) +
+  labs(x = "Kierunek studiów", y = "Liczba", fill = "Płeć", title='Porównanie Płci i Kierunku Studiów')+
+  theme(panel.background = element_rect(fill = "lightyellow"))
+```
+
+Jak możemy odczytać z wykresu, najchętniej wybierane kierunki to: psychologia (w przypadku mężczyzn) i Ekonomia (w przypadku kobiet). Z kolei najrzadziej wybierane kierunki to: Biologia (wśród kobiet) i Ekonomia (wśród mężczyzn)
+
+# [Histogram dla średniej ocen]{style="color: green;"}
+
+## Zadania
+
+-   Stwórz histogram dla średniej ocen, dodając linię reprezentującą jądrowy estymator gęstości oraz przerywane linie oznaczające średnią, modę i medianę. Oznacz osie, nadaj tytuł, zmień kolory histogramu oraz linii i dodaj legendę (legendy powinny uwzględniać styl linii, np. przerywana linia w legendzie odpowiada przerywanej linii na wykresie).
+
+-   Określ charakterystykę rozkładu: modalność, skośność i symetryczność.
+
+## Rozwiązania
+
+```{r}
+library(RVAideMemoire)
+m=mod(dane$Średnia_ocen)
+#moda <- as.numeric(names(which.max(table(dane$Średnia_ocen))))
+library(ggplot2)
+ggplot(dane, aes(x=Średnia_ocen, y=..density..))+
+  geom_histogram(fill='grey')+
+  geom_density(color = "blue", size = 1) +
+  labs(x='Średnia ocena', y='ilość', title='Histogram średniej ocen')+
+  theme(panel.background = element_rect(fill = "lightyellow"))+
+  geom_vline(aes(xintercept=mean(Średnia_ocen), 
+                 color='średnia', 
+                 linetype='średnia'))+
+  geom_vline(aes(xintercept=median(Średnia_ocen), 
+                 color='mediana',
+                 linetype='mediana'))+
+  geom_vline(aes(xintercept=m, 
+                 color='moda', 
+                 linetype='moda'))+
+  scale_color_manual(name='Legenda',
+                     values=c('średnia'='red', 'mediana'='green', 'moda'='violet'))+
+  scale_linetype_manual(name='Legenda',
+                        values=c('średnia'='dashed', 'mediana'='dotted', 'moda'='solid'))
+```
+
+Ignorując anomalię dla średniej ocen równej 4.9 można powiedzieć, że rozkład przypomina normalny symetryczny. Poza tym możemy zauważyć dwumodalność.
+
+# [Wykresy pudełkowe dla czasu nauki a kierunek studiów]{style="color: blue;"}
+
+## Zadania
+
+-   Przy użyciu ggplot, narysuj wykresy pudełkowe dla czasu nauki w podziale na kierunek studiów. Wykres powinien mieć podpisane osie, tytuł oraz zmienione kolory.
+
+-   Na podstawie wykresu określ, czy rozkłady czasu nauki różnią się w zależności od kierunku. Który kierunek wymaga średnio najwięcej czasu, a który najmniej? Który kierunek charakteryzuje się największą wariancją? Czy są widoczne wartości odstające i jak je zidentyfikować?
+
+## Rozwiązania
+
+```{r}
+library(ggplot2)
+ggplot(dane, aes(x=Kierunek_studiów, y=Czas_nauki))+
+  geom_boxplot(varwidth=TRUE,fill='skyblue')+
+  theme(panel.background = element_rect(fill = "lightyellow"))+
+  labs(title='Wykres pudełkowy czasu nauki w zależności od kierunku studiów', x='Kierunek studiów', y='Czas nauki')
+```
+
+Rozkłady różnią się, ponieważ: pudełka mają inne rozmiary i kształty, w niektórych przypadkach obecne są wartości odstające oraz mediany są inaczej położone w zależności od wykresu.\
+Średnio najwięcej czasu wymaga ekonomia: wykres i mediana są najwyżej położone; najmniej zaś wymaga informatyka.\
+Największa wariancja jest w przypadku Ekonomii, ponieważ wąsy i pudełko są najdłuższe.
+
+Wartości odstające, pokazane w postaci kropek, możemy zauważyć w przypadku ekonomii, informatyki i psychologii.
+
+# [Analiza rozkładu czasu nauki dla najliczniejszego kierunku studiów]{style="color: red;"}
+
+## Zadania
+
+-   Wybierz czas nauki dla najliczniejszego kierunku studiów. Przeprowadź analizę rozkładu: przetestuj i porównaj dwa lub trzy różne rozkłady, wyestymuj ich parametry i oceń dopasowanie.
+
+Rodziny rozkładów: wykładniczy `exp`, logarytmiczno-normalny `lnorm`, gamma `gamma`, normalny `norm`, t-Studenta `t`, Weibulla `weibull`, beta `beta`, jednostajny `unif`
+
+## Rozwiązania
+
+```{r}
+library(fitdistrplus)
+names(sort(table(dane$Kierunek_studiów), decreasing=TRUE)[1]) #najliczniejszy kierunek
+w=dane$Czas_nauki[dane$Kierunek_studiów=='Psychologia']
+w=as.numeric(w)
+descdist(w, discrete=FALSE) #odczytuję, że gamma i lnorm mogą dobrze przybliżać nasz rozkład
+
+summary(w)#analiza rozkładu; podstawowe parametry
+sd(w)
+var(w)
+
+normalize=function(x) {
+  return((x - min(x)) / (max(x) - min(x)))
+}
+
+# Rozkład beta jest określony na przedziale otwartym (0,1) więc musimy wykonać normalizacje danych i przesunąć delikatnie skrajne wartości tak aby był to przedział otwarty.
+normalized_w=normalize(w)
+normalized_w[normalized_w==0]=0.00001
+normalized_w[normalized_w==1]=0.99999
+
+fit_beta=fitdist(normalized_w, 'beta')
+print(fit_beta)
+estymacja_beta=rbeta(length(w),1.125630,2.788603)
+
+fit_gamma=fitdist(normalized_w,'gamma')
+print(fit_gamma)
+estymacja_gamma=rgamma(length(normalized_w),2.165032,8.525791)#parametry rozkładu gamma
+fit_lnorm=fitdist(normalized_w,'lnorm')
+print(fit_lnorm)
+estymacja_lnorm=rlnorm(length(w),1.4874970,0.5859625)#parametry rozkładu lnorm
+
+gofstat(list(fit_lnorm,fit_gamma, fit_beta),  fitnames = c("Lnorm","Gamma","Beta"))#ocena jakości przybliżenia
+```
+
+Możemy dostrzeć, że mniejsze wartości są dla rozkładu gamma, więc lepiej on przybliża rozkład czasu nauki studentów psychologii.
+
+# [Wykres zależności średniej ocen od czasu nauki dla kierunku "Biologia".]{style="color: green;"}
+
+## Zadania
+
+-   Stwórz wykres punktowy, przedstawiający zależność średniej ocen od czasu nauki dla kierunku "Biologia". Wykres powinien mieć podpisane osie, tytuł, zmienione kolory oraz legendę.
+
+-   Na podstawie wykresu określ, jaki rodzaj zależności występuje między zmiennymi. Oblicz korelację między średnią ocen a czasem nauki. Sprawdź założenia regresji liniowej, wyestymuj współczynniki prostej regresji i dodaj ją na wykres. Przeprowadź również diagnostykę modelu za pomocą odpowiednich wykresów.
+
+## Rozwiązania
+
+```{r}
+library(ggplot2)
+dane_biologia=dane[dane$Kierunek_studiów=='Biologia',]
+#ggplot(dane_biologia, aes(x=Czas_nauki, y=Średnia_ocen))+
+  #geom_point()+
+  #labs(title='Wykres punktowy średniej ocen od czasu nauki studentów biologii', x='Czas nauki', y='Średnia ocen')+
+  #theme(panel.background = element_rect(fill = "lightyellow"))+
+  #geom_abline(a=-3.984188, b=2.320316)
+
+plot(dane_biologia$Średnia_ocen~dane_biologia$Czas_nauki,xlab='Czas nauki', ylab='Średnia ocen',main='Wykres zależności średniej ocen od czasu nauki',par(bg = 'lightyellow'))
+abline(a=2.6160764, b=0.2119147,col='red')
+cor(dane_biologia$Średnia_ocen, dane_biologia$Czas_nauki)
+
+model=lm(dane_biologia$Średnia_ocen~dane_biologia$Czas_nauki)
+
+par(mfrow=c(2,2))
+plot(model)
+summary(model)
+model$coeff
+
+#niezależność reszt
+library("car")
+durbinWatsonTest(model)
+#rozkład normalny reszt
+shapiro.test(model$residuals)
+#Testowanie homoskedastyczności
+library(lmtest)
+bptest(model)
+```
+
+Widzimy tendencję, że wraz z większym czasem nauki rośnie średnia ocen. Korelacja wynosi 0.7012198.
+
+Analizując rysunki plot(model): na pierwszym rysunku czerwona krzywa znajduje się blisko osi y=0, na drugim rysunku wszystkie wartości znajdują się blisko prostej y=x, na trzecim wszystkie punkty są równomiernie rozłożone względem czerwonej krzywej a na czwartym rysunku nie ma wartości zaburzających, bo żadna wartość o dużej dźwigni nie ma dużego odchylenia. Wobec tych obserwacji możemy stwierdzić, że są spełnione założenia regresji liniowej.
+
+W summary(model) p-wartość wynosi 2.2e−16, więc odrzucamy hipotezę zerową (brak zależności) i stwierdzamy, że istnieje statystycznie istotna zależność liniowa między tymi zmiennymi.
+
+W testach diagnostycznych wszystkie p-wartości mają wysokie wartości, więc testy diagnostyczne dały nam informację, że spełnione są założenia modelu liniowego.
